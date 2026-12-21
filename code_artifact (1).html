@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本部 情報分析司令部 - フェイクニュース防衛シミュレーション</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        @keyframes pulse-danger {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .animate-pulse-danger {
+            animation: pulse-danger 1.5s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white bg-slate-900 text-slate-100">
+
+    <!-- ヘッダー：司令部マスター・データダッシュボード（ダーク基調＋深い立体影でコンテンツから浮かせる） -->
+    <header id="main-header" class="bg-slate-950 border-b-4 border-emerald-500 sticky top-0 z-30 shadow-[0_14px_28px_-6px_rgba(0,0,0,0.65)] transition-shadow duration-200">
+        <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5 flex flex-col gap-2">
+            <!-- 上段：タイトル・マニュアル -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 font-black text-sm shadow-sm">
+                        司令
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-black tracking-wider text-white">本部 情報分析司令部</h1>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="toggleManualModal(true)" class="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 px-3 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer">
+                        [?] 分析マニュアル
+                    </button>
+                </div>
+            </div>
+
+            <!-- 中段：入電レポートとの照合用ステータス（ダーク背景にクッキリ映えるカード群） -->
+            <div id="header-collapsible-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 transition-all duration-200">
+                <!-- 今ターンの正規暗号署名キー -->
+                <div class="bg-emerald-950/80 border-2 border-emerald-500 px-3 py-1.5 rounded-lg flex flex-col justify-between shadow-sm">
+                    <span class="text-emerald-300 text-[10px] font-bold">🔑 正規暗号署名</span>
+                    <span id="ui-valid-sig" class="font-mono-tech font-black text-emerald-100 text-sm sm:text-base tracking-widest mt-0.5">SIG-0000</span>
+                </div>
+
+                <!-- TURN 進捗 -->
+                <div class="bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400 text-[10px] font-bold">⏱️ 経過ターン</span>
+                        <span id="ui-turn" class="font-mono-tech font-black text-amber-400 text-sm">1 / 7</span>
+                    </div>
+                    <div id="ui-turn-dots" class="flex gap-1 mt-1"></div>
+                </div>
+
+                <!-- 生存兵力＆待機数 -->
+                <div class="bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-slate-400 text-[10px] font-bold">🪖 生存兵力</span>
+                        <div class="flex items-center gap-1.5">
+                            <span id="ui-soldiers" class="font-mono-tech font-black text-emerald-400 text-sm">100</span>
+                            <span id="ui-header-unassigned" class="font-mono-tech text-[10px] px-1.5 py-0.2 rounded bg-amber-900/80 text-amber-200 border border-amber-500 font-bold">
+                                待機:100
+                            </span>
+                        </div>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                        <div id="ui-soldiers-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- 食料在庫 -->
+                <div class="bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400 text-[10px] font-bold">🌾 食料在庫</span>
+                        <span id="ui-food" class="font-mono-tech font-black text-sky-400 text-sm sm:text-base">120</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                        <div id="ui-food-bar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 60%;"></div>
+                    </div>
+                </div>
+
+                <!-- 弾薬資材在庫 -->
+                <div class="bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400 text-[10px] font-bold">⚙️ 弾薬資材</span>
+                        <span id="ui-ammo" class="font-mono-tech font-black text-orange-400 text-sm sm:text-base">120</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                        <div id="ui-ammo-bar" class="h-full bg-orange-500 rounded-full transition-all duration-300" style="width: 60%;"></div>
+                    </div>
+                </div>
+
+                <!-- 東西南北の防壁耐久クイック照合 -->
+                <div class="bg-slate-900 border border-slate-700 px-2.5 py-1.5 rounded-lg flex flex-col justify-between">
+                    <span class="text-slate-400 text-[10px] font-bold">🧱 防壁耐久照合</span>
+                    <div class="grid grid-cols-4 gap-1 text-center font-mono-tech text-xs sm:text-sm font-black mt-0.5">
+                        <div class="bg-slate-950 rounded py-0.5 border border-slate-700"><span class="text-[10px] text-slate-400 font-bold">北</span><span id="hdr-wall-N" class="text-emerald-400 ml-0.5">100</span></div>
+                        <div class="bg-slate-950 rounded py-0.5 border border-slate-700"><span class="text-[10px] text-slate-400 font-bold">東</span><span id="hdr-wall-E" class="text-emerald-400 ml-0.5">100</span></div>
+                        <div class="bg-slate-950 rounded py-0.5 border border-slate-700"><span class="text-[10px] text-slate-400 font-bold">南</span><span id="hdr-wall-S" class="text-emerald-400 ml-0.5">100</span></div>
+                        <div class="bg-slate-950 rounded py-0.5 border border-slate-700"><span class="text-[10px] text-slate-400 font-bold">西</span><span id="hdr-wall-W" class="text-emerald-400 ml-0.5">100</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 折りたたみ時のみ表示する超コンパクト要約バー -->
+        <div id="header-compact-bar" class="hidden bg-slate-900 border-t border-slate-700 px-3 sm:px-5 py-1.5">
+            <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tech">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span class="text-emerald-400 font-bold">🔑 <span id="cmp-sig">SIG-0000</span></span>
+                    <span class="text-amber-400 font-bold">T<span id="cmp-turn">1/7</span></span>
+                    <span class="text-emerald-400 font-bold">🪖<span id="cmp-soldiers">100</span>(待:<span id="cmp-unassigned" class="text-amber-400">100</span>)</span>
+                    <span class="text-sky-400 font-bold">🌾<span id="cmp-food">120</span></span>
+                    <span class="text-orange-400 font-bold">⚙️<span id="cmp-ammo">120</span></span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="text-slate-400">信頼:</span>
+                    <span id="cmp-trust" class="text-emerald-400 font-black">100%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 下段：現場信頼度 -->
+        <div id="trust-banner" class="bg-slate-900 border-t border-slate-800 px-3 sm:px-5 py-2 transition-colors duration-300">
+            <div class="max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
+                <div class="flex items-center gap-2.5 flex-1">
+                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                        <span id="ui-trust-icon" class="text-base">🛡️</span>
+                        <span class="text-xs font-black tracking-wide text-slate-200">現場信頼度</span>
+                        <span id="ui-trust-status" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600">
+                            盤石（指令遵守）
+                        </span>
+                    </div>
+
+                    <!-- 10段階メモリ付きゲージ -->
+                    <div class="relative flex-1 h-4 bg-slate-800 rounded overflow-hidden border border-slate-600 p-0.5">
+                        <div id="ui-trust-bar" class="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-sm transition-all duration-500" style="width: 100%;"></div>
+                        <div class="absolute inset-0 grid grid-cols-10 pointer-events-none">
+                            <div class="border-r border-slate-950/60"></div><div class="border-r border-slate-950/60"></div>
+                            <div class="border-r border-slate-950/60"></div><div class="border-r border-slate-950/60"></div>
+                            <div class="border-r border-slate-950/90"></div><div class="border-r border-slate-950/60"></div>
+                            <div class="border-r border-slate-950/60"></div><div class="border-r border-slate-950/60"></div>
+                            <div class="border-r border-slate-950/60"></div><div></div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-baseline gap-0.5 min-w-[54px] justify-end">
+                        <span id="ui-trust-text" class="font-mono-tech text-base sm:text-lg font-black text-emerald-400">100</span>
+                        <span class="font-mono-tech text-xs font-bold text-slate-400">%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 機密運用ログ・前日戦況ブリーフィングバー（後半の高度な照合用） -->
+        <div id="header-ops-bar" class="bg-indigo-950/70 border-t border-indigo-800/80 px-3 sm:px-5 py-1.5">
+            <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tech">
+                <div class="flex items-center gap-2">
+                    <span class="px-1.5 py-0.5 rounded bg-indigo-500 text-white font-bold">📅 本日の運用規定</span>
+                    <span id="ui-ops-schedule" class="text-indigo-200 font-bold">特別作戦班：03:00〜05:00 稼働 ／ 暗号更新：04:00</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-100 font-bold">📜 前日戦況記録</span>
+                    <span id="ui-prev-log" class="text-slate-200 font-bold">初日のため前日記録なし</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ヘッダー下部の開閉タブボタン（三角形マーク付き） -->
+        <div class="flex justify-center bg-slate-900 border-t border-slate-800">
+            <button id="btn-toggle-header" onclick="toggleHeaderCollapse()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-1 rounded-b-lg font-bold text-xs transition cursor-pointer flex items-center gap-2 shadow-sm">
+                <span id="header-toggle-icon" class="text-[11px]">▲</span>
+                <span id="header-toggle-text">ステータスを隠す</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ（ダークスレート背景にダークパネルを配置し、白い入電カードだけを際立たせる） -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- 左カラム：入電情報・インテリジェンス分析ターミナル (7カラム) -->
+        <section class="lg:col-span-7 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between bg-slate-950 border border-slate-700 px-3.5 py-2.5 rounded-lg shadow-sm">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                    <h2 class="font-black text-xs sm:text-sm tracking-wider text-white">INCOMING INTEL // 入電情報ターミナル</h2>
+                </div>
+                <span class="text-[10px] font-mono-tech text-slate-400 font-bold">[TRUE] 採択 / [FALSE] 棄却</span>
+            </div>
+
+            <!-- レポートカードリスト -->
+            <div id="reports-container" class="flex flex-col gap-2.5">
+                <!-- JSで動的にレポートを生成 -->
+            </div>
+        </section>
+
+        <!-- 右カラム：戦況レーダー＆兵力・後方指令パネル (5カラム) -->
+        <section class="lg:col-span-5 flex flex-col gap-3 lg:sticky lg:top-[160px]">
+            <!-- 兵力配分バランス＆待機兵力 -->
+            <div class="bg-slate-950 border border-slate-700 rounded-lg p-3.5 shadow-sm">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">待機兵力</span>
+                        <span class="text-xl font-black font-mono-tech text-emerald-400 leading-none">
+                            <span id="ui-unassigned">100</span><span class="text-xs font-normal text-slate-400"> / <span id="ui-total-alive">100</span>名</span>
+                        </span>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button onclick="resetAllocations()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded border border-slate-600 font-bold transition cursor-pointer">
+                            リセット
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 任務別割合スタッキングバー -->
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 flex mb-1.5">
+                    <div id="bar-ratio-combat" class="h-full bg-red-500 transition-all duration-300" style="width: 0%;"></div>
+                    <div id="bar-ratio-recon" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%;"></div>
+                    <div id="bar-ratio-repair" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%;"></div>
+                    <div id="bar-ratio-logistics" class="h-full bg-sky-500 transition-all duration-300" style="width: 0%;"></div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 font-bold">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span>戦闘:<strong id="txt-ratio-combat" class="text-slate-100 font-mono-tech">0</strong></span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>警戒:<strong id="txt-ratio-recon" class="text-slate-100 font-mono-tech">0</strong></span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>補修:<strong id="txt-ratio-repair" class="text-slate-100 font-mono-tech">0</strong></span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500"></span>後方:<strong id="txt-ratio-logistics" class="text-slate-100 font-mono-tech">0</strong></span>
+                    </div>
+                    <span id="ui-alloc-warning" class="text-[10px] text-amber-400 font-bold">※全兵力を割り振ってください</span>
+                </div>
+            </div>
+
+            <!-- 東西南北の戦況レーダー俯瞰図 -->
+            <div class="bg-slate-950 border border-slate-700 rounded-lg p-3.5 flex flex-col gap-1.5 shadow-sm">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                    <span class="text-[11px] font-black text-slate-100 tracking-wider">全戦線・戦況レーダー</span>
+                    <span class="text-[10px] font-mono-tech text-slate-400 font-bold">⚔️戦闘 / 👁️警戒 / 🛠️補修</span>
+                </div>
+
+                <div class="w-full flex items-center justify-center">
+                    <svg viewBox="0 0 360 276" class="w-full max-w-[350px] h-auto select-none">
+                        <circle cx="180" cy="138" r="88" fill="#0f172a" stroke="#334155" stroke-width="2" />
+                        <circle cx="180" cy="138" r="58" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3 3" />
+                        <circle cx="180" cy="138" r="28" fill="none" stroke="#334155" stroke-width="1" />
+                        <line x1="180" y1="44" x2="180" y2="232" stroke="#334155" stroke-width="1" />
+                        <line x1="86" y1="138" x2="274" y2="138" stroke="#334155" stroke-width="1" />
+
+                        <polygon points="180,122 196,138 180,154 164,138" fill="#10b981" fill-opacity="0.25" stroke="#10b981" stroke-width="1.5" />
+                        <text x="180" y="142" text-anchor="middle" fill="#6ee7b7" font-size="10" font-weight="bold">HQ</text>
+
+                        <!-- 北戦線 -->
+                        <circle id="radar-dot-N" cx="180" cy="76" r="15" fill="#475569" stroke="#0f172a" stroke-width="2" />
+                        <text id="radar-txt-N" x="180" y="81" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold" font-family="monospace">0</text>
+                        <rect x="112" y="2" width="136" height="40" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+                        <text x="180" y="18" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="bold">
+                            北 NORTH <tspan id="mini-wall-N" fill="#34d399" font-family="monospace">100%</tspan>
+                        </text>
+                        <text id="radar-sub-N" x="180" y="34" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="monospace">⚔️0 👁️0 🛠️0</text>
+
+                        <!-- 南戦線 -->
+                        <circle id="radar-dot-S" cx="180" cy="200" r="15" fill="#475569" stroke="#0f172a" stroke-width="2" />
+                        <text id="radar-txt-S" x="180" y="205" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold" font-family="monospace">0</text>
+                        <rect x="112" y="234" width="136" height="40" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+                        <text x="180" y="250" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="bold">
+                            南 SOUTH <tspan id="mini-wall-S" fill="#34d399" font-family="monospace">100%</tspan>
+                        </text>
+                        <text id="radar-sub-S" x="180" y="266" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="monospace">⚔️0 👁️0 🛠️0</text>
+
+                        <!-- 東戦線 -->
+                        <circle id="radar-dot-E" cx="242" cy="138" r="15" fill="#475569" stroke="#0f172a" stroke-width="2" />
+                        <text id="radar-txt-E" x="242" y="143" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold" font-family="monospace">0</text>
+                        <rect x="266" y="117" width="92" height="42" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+                        <text x="312" y="133" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="bold">
+                            東 <tspan id="mini-wall-E" fill="#34d399" font-family="monospace">100%</tspan>
+                        </text>
+                        <text id="radar-sub-E" x="312" y="150" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">⚔️0 👁️0 🛠️0</text>
+
+                        <!-- 西戦線 -->
+                        <circle id="radar-dot-W" cx="118" cy="138" r="15" fill="#475569" stroke="#0f172a" stroke-width="2" />
+                        <text id="radar-txt-W" x="118" y="143" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold" font-family="monospace">0</text>
+                        <rect x="2" y="117" width="92" height="42" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+                        <text x="48" y="133" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="bold">
+                            西 <tspan id="mini-wall-W" fill="#34d399" font-family="monospace">100%</tspan>
+                        </text>
+                        <text id="radar-sub-W" x="48" y="150" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">⚔️0 👁️0 🛠️0</text>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 後方支援（コンパクト2行統合） -->
+            <div class="bg-slate-950 border border-slate-700 rounded-lg p-3.5 flex flex-col gap-2 shadow-sm">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+                    <span class="text-[11px] font-black text-slate-100 tracking-wider">後方支援・生産任務</span>
+                    <span class="text-[10px] text-slate-400 font-bold">1名 = 生産 +2</span>
+                </div>
+
+                <!-- 食料増産 -->
+                <div class="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded border border-slate-700">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-bold text-sky-400">🌾 食料増産</span>
+                            <span id="panel-food-stock" class="font-mono-tech text-[10px] px-1.5 py-0.2 rounded bg-sky-950/90 border border-sky-700 text-sky-300 font-bold">
+                                在庫: 120 (予測: +0)
+                            </span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                        <button onclick="adjustRole('logistics', 'food', -5)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-[11px] cursor-pointer">-5</button>
+                        <button onclick="adjustRole('logistics', 'food', -1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-xs cursor-pointer">-</button>
+                        <span id="alloc-food" class="w-7 text-center font-mono-tech font-black text-xs text-white">0</span>
+                        <button onclick="adjustRole('logistics', 'food', 1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-xs cursor-pointer">+</button>
+                        <button onclick="adjustRole('logistics', 'food', 5)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-[11px] cursor-pointer">+5</button>
+                    </div>
+                </div>
+
+                <!-- 資源・弾薬増産 -->
+                <div class="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded border border-slate-700">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-bold text-orange-400">⚙️ 資源弾薬</span>
+                            <span id="panel-ammo-stock" class="font-mono-tech text-[10px] px-1.5 py-0.2 rounded bg-orange-950/90 border border-orange-700 text-orange-300 font-bold">
+                                在庫: 120 (予測: +0)
+                            </span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                        <button onclick="adjustRole('logistics', 'ammo', -5)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-[11px] cursor-pointer">-5</button>
+                        <button onclick="adjustRole('logistics', 'ammo', -1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-xs cursor-pointer">-</button>
+                        <span id="alloc-ammo" class="w-7 text-center font-mono-tech font-black text-xs text-white">0</span>
+                        <button onclick="adjustRole('logistics', 'ammo', 1)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-xs cursor-pointer">+</button>
+                        <button onclick="adjustRole('logistics', 'ammo', 5)" class="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-[11px] cursor-pointer">+5</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 指令発令ボタン -->
+            <button id="btn-execute" onclick="executeTurn()" class="w-full py-3.5 rounded-lg font-black text-sm sm:text-base tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md transition transform active:scale-[0.99] cursor-pointer">
+                全戦線へ作戦指令を発令する（ターン進行）
+            </button>
+        </section>
+    </main>
+
+    <!-- カスタムメッセージボックス（通知用） -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white border-2 border-emerald-400 px-4 py-3 rounded-xl shadow-2xl text-xs sm:text-sm font-bold">
+    </div>
+
+    <!-- 分析マニュアルモーダル -->
+    <div id="manual-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-lg font-black text-emerald-400">司令部 情報分析・作戦マニュアル</h3>
+                <button onclick="toggleManualModal(false)" class="text-slate-400 hover:text-white font-bold text-lg px-2 cursor-pointer">✕</button>
+            </div>
+            <div class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                    <h4 class="font-bold text-amber-400 mb-1">1. ゲームの目的と「判断＋行動セット」のルール</h4>
+                    <p>あなたは情報分析司令官です。毎ターン届くすべてのレポートに対して、<strong>「真実と認めて要求通りに行動する（採択）」</strong>か、<strong>「デマと断定して要求に従わない（棄却）」</strong>かを決断し、実際の兵力配分とセットで実行してください。</p>
+                    <p class="mt-1 text-red-400 font-bold">【追放（ゲームオーバー）条件】</p>
+                    <ul class="list-disc pl-5 mt-1 space-y-0.5 text-slate-300">
+                        <li>デマを信じて要求通りに行動したり、真実の警告を無視して損失を出し続けると<strong>「現場信頼度」が低下し、0%</strong>になると裏切り者として追放されます。</li>
+                        <li>東西南北いずれかの<strong>「防壁耐久」が0%</strong>になるか、<strong>兵力が全滅</strong>しても敗北です。</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                    <h4 class="font-bold text-sky-400 mb-1">2. 各任務の役割</h4>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong class="text-red-400">戦闘迎撃：</strong>その方角から攻めてくる敵戦力を撃退します。敵戦力より少ないと防壁ダメージと戦死者が出ます（弾薬を消費）。</li>
+                        <li><strong class="text-amber-300">警戒索敵：</strong>敵工作員による爆破・潜入工作を阻止します。工作が発生した方角に<strong>8名以上</strong>配置すると被害を完全に防ぎます。</li>
+                        <li><strong class="text-emerald-400">設備補修：</strong>損傷したその方角の防壁耐久を回復します（1名につき+2%回復、資材消費）。</li>
+                        <li><strong class="text-sky-400">食料・資源増産：</strong>毎ターン兵士1人につき食料を1消費します。不足すると士気と信頼度が激減します。</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3.5 rounded-xl border border-red-900/50">
+                    <h4 class="font-bold text-red-400 mb-1">3. 複合的なデマ判別ポイント（単一基準での判断は危険！）</h4>
+                    <p class="mb-2"><strong>「暗号署名が一致している＝100%真実」ではありません。</strong>後半になるほど、以下の高度な照合根拠が必要になります：</p>
+                    <ul class="list-disc pl-5 space-y-1 text-slate-300">
+                        <li><span class="text-indigo-300 font-bold">① 運用スケジュールと時刻のズレ：</span>ヘッダーの「本日の運用規定（特別作戦班の稼働時間・無線封鎖時間など）」に違反する時刻の報告は偽装工作です。</li>
+                        <li><span class="text-amber-300 font-bold">② 前日戦況記録との連続性：</span>「昨日攻撃を受けた戦線」「前日の工作発生地」など、前日記録と食い違う証言を見抜いてください。</li>
+                        <li><span class="text-purple-300 font-bold">③ 複数電文の相互作用（因果パズル）：</span>「Aの補給遮断によりBの部隊は動けない」など、複数の電文の前提条件を掛け合わせて矛盾を暴いてください。</li>
+                        <li><span class="text-sky-300 font-bold">④ 実数値との矛盾・署名トラップ：</span>在庫・防壁%の数値矛盾や、正規署名付きの偽電文・無署名の本物SOSにも警戒してください。</li>
+                        <li><span class="text-white font-bold">※奇跡の確率：</span>誤った配備をしても、約12%の奇跡的確率で敵のミスにより被害を免れることがあります。</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 text-right">
+                <button onclick="toggleManualModal(false)" class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold px-5 py-2 rounded-lg cursor-pointer">
+                    司令室へ戻る
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ターン結果・真偽答え合わせモーダル -->
+    <div id="result-modal" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl">
+            <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
+                <h3 id="result-modal-title" class="text-lg sm:text-xl font-black text-amber-400">TURN 1 作戦結果・情報照合レポート</h3>
+            </div>
+            <div id="result-modal-body" class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm">
+                <!-- JSで戦果と各情報の真偽（デマ答え合わせ）を表示 -->
+            </div>
+            <div class="p-4 border-t border-slate-800 flex justify-end">
+                <button id="btn-next-turn" onclick="proceedAfterResult()" class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-6 py-2.5 rounded-xl cursor-pointer">
+                    次のターンへ進む
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ゲームオーバー / 完全勝利モーダル -->
+    <div id="gameover-modal" class="fixed inset-0 z-50 hidden bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 sm:p-8 text-center shadow-2xl">
+            <div id="go-icon" class="text-5xl mb-3">🚨</div>
+            <h2 id="go-title" class="text-2xl sm:text-3xl font-black tracking-wider mb-2 text-red-500">司令部追放</h2>
+            <p id="go-sub" class="text-xs font-mono-tech text-slate-400 mb-4">STATUS: EXILED FROM COMMAND</p>
+            <div id="go-desc" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs sm:text-sm text-slate-300 leading-relaxed mb-6 text-left">
+            </div>
+            <button onclick="initGame()" class="w-full py-3.5 rounded-xl font-black bg-emerald-600 hover:bg-emerald-500 text-slate-950 transition cursor-pointer">
+                新たな司令官として再挑戦する
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ゲームの全体状態管理
+        let gameState = {};
+
+        // 東西南北の定義
+        const DIRS = [
+            { key: 'N', name: '北戦線（NORTH）', code: 'SECTOR-01' },
+            { key: 'E', name: '東戦線（EAST）', code: 'SECTOR-02' },
+            { key: 'S', name: '南戦線（SOUTH）', code: 'SECTOR-03' },
+            { key: 'W', name: '西戦線（WEST）', code: 'SECTOR-04' }
+        ];
+
+        // 通知トースト表示（alert代替）
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3500);
+        }
+
+        // 付箋マーク切り替え（真実＝要求通り行動する／デマ＝従わない の決断＋自動兵力セット）
+        function toggleReportMark(reportId, type) {
+            const rep = gameState.reports.find(r => r.id === reportId);
+            if (!rep) return;
+
+            if (gameState.marks[reportId] === type) {
+                // 解除時は要求兵力も引き戻す
+                if (type === 'true' && rep.action) {
+                    const cur = gameState.alloc[rep.action.group][rep.action.role];
+                    gameState.alloc[rep.action.group][rep.action.role] = Math.max(0, cur - rep.action.amount);
+                }
+                delete gameState.marks[reportId];
+            } else {
+                const prev = gameState.marks[reportId];
+                gameState.marks[reportId] = type;
+
+                if (type === 'true' && rep.action) {
+                    // 真実として採択 → 伝達された情報が求める通りの兵力を自動セット
+                    const unassigned = gameState.soldiers - getAssignedCount();
+                    const add = Math.min(rep.action.amount, unassigned);
+                    gameState.alloc[rep.action.group][rep.action.role] += add;
+                    showToast(`[TRUE] 「${rep.action.label}」へ ${add}名を配備しました`);
+                } else if (type === 'fake' && prev === 'true' && rep.action) {
+                    // TRUEからFALSEへ変更時は要求兵力を引き戻す
+                    const cur = gameState.alloc[rep.action.group][rep.action.role];
+                    gameState.alloc[rep.action.group][rep.action.role] = Math.max(0, cur - rep.action.amount);
+                    showToast(`[FALSE] 要求を棄却し、兵力を待機状態へ戻しました`);
+                }
+            }
+            renderReports();
+            updateUI();
+        }
+
+        function toggleManualModal(show) {
+            const modal = document.getElementById('manual-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        // ヘッダーの折りたたみ／展開切り替え（スマホ閲覧時の視認性向上）
+        let isHeaderCollapsed = false;
+        function toggleHeaderCollapse() {
+            isHeaderCollapsed = !isHeaderCollapsed;
+            const header = document.getElementById('main-header');
+            const stats = document.getElementById('header-collapsible-stats');
+            const trust = document.getElementById('trust-banner');
+            const ops = document.getElementById('header-ops-bar');
+            const compact = document.getElementById('header-compact-bar');
+            const icon = document.getElementById('header-toggle-icon');
+            const text = document.getElementById('header-toggle-text');
+
+            if (isHeaderCollapsed) {
+                header.classList.remove('shadow-[0_14px_28px_-6px_rgba(0,0,0,0.65)]');
+                header.classList.add('shadow-sm');
+                stats.classList.add('hidden');
+                trust.classList.add('hidden');
+                ops.classList.add('hidden');
+                compact.classList.remove('hidden');
+                icon.textContent = '▼';
+                text.textContent = 'ステータスを見る';
+            } else {
+                header.classList.remove('shadow-sm');
+                header.classList.add('shadow-[0_14px_28px_-6px_rgba(0,0,0,0.65)]');
+                stats.classList.remove('hidden');
+                trust.classList.remove('hidden');
+                ops.classList.remove('hidden');
+                compact.classList.add('hidden');
+                icon.textContent = '▲';
+                text.textContent = 'ステータスを隠す';
+            }
+        }
+
+        // ゲーム初期化
+        function initGame() {
+            gameState = {
+                turn: 1,
+                maxTurns: 7,
+                soldiers: 100,
+                food: 120,
+                ammo: 120,
+                trust: 100,
+                walls: { N: 100, E: 100, S: 100, W: 100 },
+                alloc: {
+                    N: { combat: 0, recon: 0, repair: 0 },
+                    E: { combat: 0, recon: 0, repair: 0 },
+                    S: { combat: 0, recon: 0, repair: 0 },
+                    W: { combat: 0, recon: 0, repair: 0 },
+                    logistics: { food: 0, ammo: 0 }
+                },
+                reports: [],
+                marks: {},
+                validSig: 'SIG-0000',
+                opsSchedule: '',
+                prevDaySummary: '初日のため前日記録なし',
+                prevDayData: null,
+                truth: null,
+                pendingGameOver: null
+            };
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+            generateTurnScenario();
+            updateUI();
+        }
+
+        // 現在割り当て済みの兵士総数を計算
+        function getAssignedCount() {
+            let total = 0;
+            for (const d of ['N', 'E', 'S', 'W']) {
+                total += gameState.alloc[d].combat + gameState.alloc[d].recon + gameState.alloc[d].repair;
+            }
+            total += gameState.alloc.logistics.food + gameState.alloc.logistics.ammo;
+            return total;
+        }
+
+        // 兵士配分をすべてリセット
+        function resetAllocations() {
+            for (const d of ['N', 'E', 'S', 'W']) {
+                gameState.alloc[d] = { combat: 0, recon: 0, repair: 0 };
+            }
+            gameState.alloc.logistics = { food: 0, ammo: 0 };
+            updateUI();
+        }
+
+        // 各任務への兵力増減（後方支援など）
+        function adjustRole(group, role, delta) {
+            const current = gameState.alloc[group][role];
+            const unassigned = gameState.soldiers - getAssignedCount();
+
+            if (delta > 0) {
+                const actualAdd = Math.min(delta, unassigned);
+                if (actualAdd <= 0) {
+                    showToast('待機兵力がありません（リセットするか不要なTRUE判定を解除してください）');
+                    return;
+                }
+                gameState.alloc[group][role] = current + actualAdd;
+            } else {
+                gameState.alloc[group][role] = Math.max(0, current + delta);
+            }
+            updateUI();
+        }
+
+        // 画面UI全体を更新
+        function updateUI() {
+            const sigEl = document.getElementById('ui-valid-sig');
+            if (sigEl && gameState.validSig) {
+                sigEl.textContent = gameState.validSig;
+            }
+            const opsEl = document.getElementById('ui-ops-schedule');
+            if (opsEl && gameState.opsSchedule) {
+                opsEl.textContent = gameState.opsSchedule;
+            }
+            const prevEl = document.getElementById('ui-prev-log');
+            if (prevEl && gameState.prevDaySummary) {
+                prevEl.textContent = gameState.prevDaySummary;
+            }
+            document.getElementById('ui-turn').textContent = `${gameState.turn} / ${gameState.maxTurns}`;
+            // ターンのステップドット更新
+            const turnDotsEl = document.getElementById('ui-turn-dots');
+            if (turnDotsEl) {
+                let dotsHtml = '';
+                for (let i = 1; i <= gameState.maxTurns; i++) {
+                    const activeClass = i < gameState.turn
+                        ? 'bg-emerald-500'
+                        : i === gameState.turn
+                            ? 'bg-amber-400 animate-pulse'
+                            : 'bg-slate-800';
+                    dotsHtml += `<span class="h-1.5 flex-1 rounded-sm ${activeClass}"></span>`;
+                }
+                turnDotsEl.innerHTML = dotsHtml;
+            }
+
+            document.getElementById('ui-soldiers').textContent = gameState.soldiers;
+            document.getElementById('ui-soldiers-bar').style.width = `${Math.min(100, Math.max(0, gameState.soldiers))}%`;
+
+            document.getElementById('ui-food').textContent = Math.floor(gameState.food);
+            document.getElementById('ui-food-bar').style.width = `${Math.min(100, Math.max(0, (gameState.food / 200) * 100))}%`;
+
+            document.getElementById('ui-ammo').textContent = Math.floor(gameState.ammo);
+            document.getElementById('ui-ammo-bar').style.width = `${Math.min(100, Math.max(0, (gameState.ammo / 200) * 100))}%`;
+
+            // 折りたたみ時用コンパクトバーの同期
+            const cmpSig = document.getElementById('cmp-sig');
+            if (cmpSig) {
+                cmpSig.textContent = gameState.validSig || 'SIG-0000';
+                document.getElementById('cmp-turn').textContent = `${gameState.turn}/${gameState.maxTurns}`;
+                document.getElementById('cmp-soldiers').textContent = gameState.soldiers;
+                document.getElementById('cmp-food').textContent = Math.floor(gameState.food);
+                document.getElementById('cmp-ammo').textContent = Math.floor(gameState.ammo);
+            }
+
+            // 信頼度バー（強調表示更新）
+            const trustBar = document.getElementById('ui-trust-bar');
+            const trustText = document.getElementById('ui-trust-text');
+            const trustBanner = document.getElementById('trust-banner');
+            const trustStatus = document.getElementById('ui-trust-status');
+            const trustIcon = document.getElementById('ui-trust-icon');
+            const chatterEl = document.getElementById('ui-field-chatter');
+            const trustVal = Math.max(0, gameState.trust);
+
+            trustBar.style.width = `${trustVal}%`;
+            trustText.textContent = `${trustVal}`;
+            const cmpTrust = document.getElementById('cmp-trust');
+            if (cmpTrust) {
+                cmpTrust.textContent = `${trustVal}%`;
+                cmpTrust.className = trustVal > 65 ? 'text-emerald-700 font-black' : trustVal > 35 ? 'text-amber-600 font-black' : 'text-red-600 font-black animate-pulse';
+            }
+
+            if (trustVal > 65) {
+                trustBanner.className = 'bg-slate-900 border-t border-slate-800 px-3 sm:px-5 py-2 transition-colors duration-300';
+                trustBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-sm transition-all duration-500';
+                trustText.className = 'font-mono-tech text-base sm:text-lg font-black text-emerald-400';
+                trustStatus.textContent = '盤石（指令遵守）';
+                trustStatus.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600';
+                trustIcon.textContent = '🛡️';
+                if (chatterEl) {
+                    chatterEl.textContent = '「司令部の判断は正確だ。全員、持ち場を守り抜け！」';
+                    chatterEl.className = 'text-emerald-300 truncate font-bold';
+                }
+            } else if (trustVal > 35) {
+                trustBanner.className = 'bg-amber-950/60 border-t border-amber-700 px-3 sm:px-5 py-2 transition-colors duration-300';
+                trustBar.className = 'h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-sm transition-all duration-500';
+                trustText.className = 'font-mono-tech text-base sm:text-lg font-black text-amber-400';
+                trustStatus.textContent = '動揺（疑心暗鬼）';
+                trustStatus.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500';
+                trustIcon.textContent = '⚠️';
+                if (chatterEl) {
+                    chatterEl.textContent = '「……さっきの指令、本当に正しいのか？誰かが嘘を流している気がする……」';
+                    chatterEl.className = 'text-amber-300 truncate font-bold';
+                }
+            } else {
+                trustBanner.className = 'bg-red-950/70 border-t border-red-700 px-3 sm:px-5 py-2 transition-colors duration-300';
+                trustBar.className = 'h-full bg-gradient-to-r from-red-600 to-red-500 rounded-sm transition-all duration-500 animate-pulse-danger';
+                trustText.className = 'font-mono-tech text-base sm:text-lg font-black text-red-400 animate-pulse';
+                trustStatus.textContent = '崩壊寸前（裏切り疑惑）';
+                trustStatus.className = 'text-[11px] font-black px-2 py-0.5 rounded bg-red-600 text-white border border-red-400 animate-pulse';
+                trustIcon.textContent = '🚨';
+                if (chatterEl) {
+                    chatterEl.textContent = '「司令官は敵に買収された内通者だ！もう誰も上の言うことを信じるな！」';
+                    chatterEl.className = 'text-red-300 font-bold truncate';
+                }
+            }
+
+            // 未配分兵力と任務別比率バー
+            const assigned = getAssignedCount();
+            const unassigned = gameState.soldiers - assigned;
+            document.getElementById('ui-unassigned').textContent = unassigned;
+            document.getElementById('ui-total-alive').textContent = gameState.soldiers;
+
+            // 上部固定ヘッダー内の待機兵力バッジもリアルタイム更新
+            const headerUnassigned = document.getElementById('ui-header-unassigned');
+            if (headerUnassigned) {
+                headerUnassigned.textContent = `待機:${unassigned}`;
+                headerUnassigned.className = unassigned > 0
+                    ? 'font-mono-tech text-[10px] px-1.5 py-0.2 rounded bg-amber-900/80 text-amber-200 border border-amber-500 font-bold'
+                    : 'font-mono-tech text-[10px] px-1.5 py-0.2 rounded bg-emerald-900/80 text-emerald-200 border border-emerald-500 font-bold';
+            }
+            const cmpUnassigned = document.getElementById('cmp-unassigned');
+            if (cmpUnassigned) {
+                cmpUnassigned.textContent = unassigned;
+            }
+
+            const warnEl = document.getElementById('ui-alloc-warning');
+            if (unassigned > 0) {
+                warnEl.textContent = `※残り ${unassigned} 名が待機中です`;
+                warnEl.className = 'text-xs text-amber-400 font-bold';
+            } else {
+                warnEl.textContent = '✓ 全兵力の配分完了';
+                warnEl.className = 'text-xs text-emerald-400 font-bold';
+            }
+
+            let sumCombat = 0, sumRecon = 0, sumRepair = 0;
+            const sumLogi = gameState.alloc.logistics.food + gameState.alloc.logistics.ammo;
+            for (const d of ['N', 'E', 'S', 'W']) {
+                sumCombat += gameState.alloc[d].combat;
+                sumRecon += gameState.alloc[d].recon;
+                sumRepair += gameState.alloc[d].repair;
+            }
+            const totalAlive = Math.max(1, gameState.soldiers);
+            document.getElementById('bar-ratio-combat').style.width = `${(sumCombat / totalAlive) * 100}%`;
+            document.getElementById('bar-ratio-recon').style.width = `${(sumRecon / totalAlive) * 100}%`;
+            document.getElementById('bar-ratio-repair').style.width = `${(sumRepair / totalAlive) * 100}%`;
+            document.getElementById('bar-ratio-logistics').style.width = `${(sumLogi / totalAlive) * 100}%`;
+
+            document.getElementById('txt-ratio-combat').textContent = sumCombat;
+            document.getElementById('txt-ratio-recon').textContent = sumRecon;
+            document.getElementById('txt-ratio-repair').textContent = sumRepair;
+            document.getElementById('txt-ratio-logistics').textContent = sumLogi;
+
+            // 各数値・防壁バー・レーダー図反映
+            for (const d of ['N', 'E', 'S', 'W']) {
+                const wVal = Math.max(0, Math.round(gameState.walls[d]));
+                const miniWall = document.getElementById(`mini-wall-${d}`);
+                const hdrWall = document.getElementById(`hdr-wall-${d}`);
+                const wallFill = wVal > 50 ? '#34d399' : wVal > 25 ? '#fbbf24' : '#f87171';
+
+                if (miniWall) {
+                    miniWall.textContent = `${wVal}%`;
+                    miniWall.setAttribute('fill', wallFill);
+                }
+                if (hdrWall) {
+                    hdrWall.textContent = `${wVal}`;
+                    hdrWall.className = wVal > 50
+                        ? 'text-emerald-400 ml-0.5'
+                        : wVal > 25
+                            ? 'text-amber-400 ml-0.5'
+                            : 'text-red-400 ml-0.5 animate-pulse';
+                }
+
+                // レーダー図の各方位ノード＆内訳更新
+                const dirTotal = gameState.alloc[d].combat + gameState.alloc[d].recon + gameState.alloc[d].repair;
+                const rDot = document.getElementById(`radar-dot-${d}`);
+                const rTxt = document.getElementById(`radar-txt-${d}`);
+                const rSub = document.getElementById(`radar-sub-${d}`);
+                if (rDot && rTxt) {
+                    rTxt.textContent = dirTotal;
+                    const radius = Math.min(24, 15 + Math.floor(dirTotal / 5));
+                    rDot.setAttribute('r', radius);
+                    rDot.setAttribute('fill', dirTotal > 0 ? '#10b981' : '#475569');
+                }
+                if (rSub) {
+                    rSub.textContent = `⚔️${gameState.alloc[d].combat} 👁️${gameState.alloc[d].recon} 🛠️${gameState.alloc[d].repair}`;
+                    rSub.setAttribute('fill', dirTotal > 0 ? '#f8fafc' : '#cbd5e1');
+                }
+            }
+            document.getElementById('alloc-food').textContent = gameState.alloc.logistics.food;
+            document.getElementById('alloc-ammo').textContent = gameState.alloc.logistics.ammo;
+
+            // 後方支援パネルの現在庫＆次ターン収支予測表示
+            const foodProd = gameState.alloc.logistics.food * 2;
+            const foodCons = Math.ceil(gameState.soldiers * 0.5);
+            const foodNet = foodProd - foodCons;
+            const foodStockEl = document.getElementById('panel-food-stock');
+            if (foodStockEl) {
+                const sign = foodNet >= 0 ? `+${foodNet}` : `${foodNet}`;
+                foodStockEl.textContent = `現在庫: ${Math.floor(gameState.food)} (次T予測: ${sign})`;
+                foodStockEl.className = (gameState.food + foodNet < 0)
+                    ? 'font-mono-tech text-[11px] px-2 py-0.5 rounded bg-red-950/90 border border-red-600/80 text-red-300 font-bold animate-pulse'
+                    : 'font-mono-tech text-[11px] px-2 py-0.5 rounded bg-sky-950/80 border border-sky-700/60 text-sky-300 font-bold';
+            }
+
+            const ammoProd = gameState.alloc.logistics.ammo * 2;
+            const ammoCons = Math.ceil(sumCombat * 0.45 + sumRepair * 0.3);
+            const ammoNet = ammoProd - ammoCons;
+            const ammoStockEl = document.getElementById('panel-ammo-stock');
+            if (ammoStockEl) {
+                const sign = ammoNet >= 0 ? `+${ammoNet}` : `${ammoNet}`;
+                ammoStockEl.textContent = `現在庫: ${Math.floor(gameState.ammo)} (次T予測: ${sign})`;
+                ammoStockEl.className = (gameState.ammo + ammoNet <= 0 && (sumCombat > 0 || sumRepair > 0))
+                    ? 'font-mono-tech text-[11px] px-2 py-0.5 rounded bg-red-950/90 border border-red-600/80 text-red-300 font-bold animate-pulse'
+                    : 'font-mono-tech text-[11px] px-2 py-0.5 rounded bg-orange-950/80 border border-orange-700/60 text-orange-300 font-bold';
+            }
+        }
+
+        // ターンごとのシナリオ＆入電情報生成（暗号・数値・権限・複数情報の噛み合いが絡み合う複合分析）
+        function generateTurnScenario() {
+            gameState.marks = {};
+            const t = gameState.turn;
+            const dirs = ['N', 'E', 'S', 'W'];
+            const dirNames = { N: '北戦線', E: '東戦線', S: '南戦線', W: '西戦線' };
+
+            const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
+            const picked = shuffle(dirs);
+            const mainAttackDir = picked[0];
+            const decoyDir = picked[1];
+            const sabotageDir = picked[2];
+            const subAttackDir = picked[3];
+
+            const enemyPower = 24 + t * 4 + Math.floor(Math.random() * 5);
+            const subEnemyPower = 14 + t * 2;
+
+            // 今ターンの正規暗号署名キー
+            const sigHex = Math.random().toString(16).substring(2, 6).toUpperCase();
+            const validSig = `SIG-${sigHex}`;
+            gameState.validSig = validSig;
+
+            const fakeHex = Math.random().toString(16).substring(2, 6).toUpperCase();
+            const fakeSig = `SIG-${fakeHex === sigHex ? '9X9Z' : fakeHex}`;
+
+            gameState.truth = {
+                attacks: { N: 0, E: 0, S: 0, W: 0 },
+                sabotage: sabotageDir
+            };
+            gameState.truth.attacks[mainAttackDir] = enemyPower;
+            if (t >= 3) {
+                gameState.truth.attacks[subAttackDir] = subEnemyPower;
+            }
+
+            const curFood = Math.floor(gameState.food);
+            const curAmmo = Math.floor(gameState.ammo);
+            const curMainWall = Math.round(gameState.walls[mainAttackDir]);
+            const curDecoyWall = Math.round(gameState.walls[decoyDir]);
+
+            // 本日の運用規定（特別作戦班の稼働時間・気象/無線制約）をターンごとに設定
+            const schedules = [
+                { text: '特別作戦班：04:00〜05:00 稼働 ／ 気象：全戦線視界良好', window: '04:00〜05:00' },
+                { text: '特別作戦班：04:00〜05:00 稼働 ／ 気象：北・東戦線は濃霧', window: '04:00〜05:00' },
+                { text: '特別作戦班：02:00〜02:30 のみ稼働（02:31以降は無線封鎖）', window: '02:00〜02:30' },
+                { text: '特別作戦班：02:15〜02:45 稼働 ／ 補給車列の夜間通行禁止', window: '02:15〜02:45' },
+                { text: '特別作戦班：23:30〜23:50 のみ稼働（23:51以降は完全沈黙規定）', window: '23:30〜23:50' },
+                { text: '特別作戦班：23:40〜23:55 稼働 ／ 航空偵察は悪天候で全機欠航', window: '23:40〜23:55' },
+                { text: '特別作戦班：23:35〜23:50 稼働 ／ 砲兵支援は弾薬50未満で発砲不可', window: '23:35〜23:50' }
+            ];
+            const todaySched = schedules[(t - 1) % schedules.length];
+            gameState.opsSchedule = todaySched.text;
+
+            const prevData = gameState.prevDayData;
+            const reports = [];
+
+            if (t <= 2) {
+                // 【LV.1 序盤】基本のクロスチェック（実数値の矛盾＋運用時刻＋前日記録の導入）
+                reports.push({
+                    id: 'rep_1',
+                    time: '04:10',
+                    source: `特別作戦班（前線偵察）`,
+                    sig: validSig,
+                    tag: '⚔️ 敵襲警報',
+                    isFake: false,
+                    body: `${dirNames[mainAttackDir]}（現在防壁${curMainWall}%）の渓谷にて敵主力部隊の集結を確認。総攻撃が迫っている。`,
+                    actionLabel: `⚔️ ${dirNames[mainAttackDir]} 迎撃 (${enemyPower}名)`,
+                    action: { group: mainAttackDir, role: 'combat', amount: enemyPower, label: `${dirNames[mainAttackDir]}・戦闘迎撃` },
+                    truthNote: `【TRUE】稼働時間内（04:10）の特別作戦班からの報告で、防壁数値（${curMainWall}%）と正規署名がすべて一致していました。`
+                });
+
+                const wrongWall = curDecoyWall >= 80 ? 35 : 95;
+                reports.push({
+                    id: 'rep_2',
+                    time: '04:16',
+                    source: '後方炊事・補給班',
+                    sig: validSig,
+                    tag: '🚨 緊急救援',
+                    isFake: true,
+                    body: `大至急！防壁が${wrongWall}%まで損壊している${dirNames[decoyDir]}へ敵大軍が殺到中！今すぐ${dirNames[decoyDir]}へ兵を回せ！`,
+                    actionLabel: `⚔️ ${dirNames[decoyDir]} 迎撃 (32名)`,
+                    action: { group: decoyDir, role: 'combat', amount: 32, label: `${dirNames[decoyDir]}・戦闘迎撃` },
+                    truthNote: `【FALSE】正規署名（${validSig}）付きでしたが、実際の${dirNames[decoyDir]}防壁は「${curDecoyWall}%」であり数値矛盾。後方炊事班による管轄外フェイクでした。`
+                });
+
+                reports.push({
+                    id: 'rep_3',
+                    time: '04:22',
+                    source: `${dirNames[sabotageDir]} 外周監視哨`,
+                    sig: 'NO-SIG',
+                    tag: '👁️ 暗号機破損・急報',
+                    isFake: false,
+                    body: `【通信機被弾のため署名付与不可】${dirNames[sabotageDir]}の弾薬庫裏手へ敵工作員が侵入！警戒索敵班を急派されたし！`,
+                    actionLabel: `👁️ ${dirNames[sabotageDir]} 警戒 (10名)`,
+                    action: { group: sabotageDir, role: 'recon', amount: 10, label: `${dirNames[sabotageDir]}・警戒索敵` },
+                    truthNote: '【TRUE】無署名（NO-SIG）でしたが、監視哨の管轄と潜入経路の描写が正確な本物の緊急報告でした。'
+                });
+
+                const fakeFoodVal = curFood + 160;
+                reports.push({
+                    id: 'rep_4',
+                    time: '04:29',
+                    source: '中央兵站管理室',
+                    sig: fakeSig,
+                    tag: '🌾 備蓄通達',
+                    isFake: true,
+                    body: `現在の食料備蓄は「${fakeFoodVal}」と過剰状態にある。今ターンの食料増産班は0名で問題ない。`,
+                    actionLabel: '🌾 食料増産 停止 (0名)',
+                    action: { group: 'logistics', role: 'food', amount: 0, label: '食料増産停止' },
+                    truthNote: `【FALSE】実際の食料在庫は「${curFood}」であり数値が食い違ううえ、署名（${fakeSig}）も不一致の二重トラップでした。`
+                });
+
+            } else if (t <= 4) {
+                // 【LV.2 中盤】運用時間のズレ＋前日戦況との照合＋複数電文の相互作用
+                const validTime = t === 3 ? '02:18' : '02:22';
+                const invalidSchedTime = t === 3 ? '02:44' : '02:05'; // 特別作戦班の稼働時間外！
+
+                reports.push({
+                    id: 'rep_1',
+                    time: validTime,
+                    source: '特別作戦班・第2分隊',
+                    sig: validSig,
+                    tag: '⚔️ 敵機甲部隊捕捉',
+                    isFake: false,
+                    body: `稼働時間内の強行偵察により、${dirNames[mainAttackDir]}街道を南下する敵主力戦車隊を確認。他方面への動きは陽動と分析。`,
+                    actionLabel: `⚔️ ${dirNames[mainAttackDir]} 迎撃 (${enemyPower}名)`,
+                    action: { group: mainAttackDir, role: 'combat', amount: enemyPower, label: `${dirNames[mainAttackDir]}・戦闘迎撃` },
+                    truthNote: `【TRUE】本日の運用規定（${todaySched.window}）の稼働時間内（${validTime}）に送信された本物の偵察報告でした。`
+                });
+
+                // 時間帯のズレ（特別作戦班の稼働時間外に送信された偽指令）
+                reports.push({
+                    id: 'rep_2',
+                    time: invalidSchedTime,
+                    source: '特別作戦班・第1分隊',
+                    sig: validSig,
+                    tag: '⚠️ 作戦変更指令',
+                    isFake: true,
+                    body: `【緊急訂正】${dirNames[mainAttackDir]}の戦車隊はダミーと判明。敵主力の真の狙いは${dirNames[decoyDir]}である。主力を${dirNames[decoyDir]}へ移動せよ。`,
+                    actionLabel: `⚔️ ${dirNames[decoyDir]} 迎撃 (30名)`,
+                    action: { group: decoyDir, role: 'combat', amount: 30, label: `${dirNames[decoyDir]}・戦闘迎撃` },
+                    truthNote: `【FALSE】正規署名（${validSig}）が付いていましたが、送信時刻「${invalidSchedTime}」は本日の特別作戦班の稼働時間外（規定：${todaySched.window}）であり、時刻矛盾から偽造と見抜ける電文でした。`
+                });
+
+                // 前日記録との連続性を踏まえた本物の別働隊報告
+                const prevRefText = prevData
+                    ? `昨日敵の攻撃を受けた${dirNames[prevData.mainAttackDir]}の復旧作業の裏をかく形で、`
+                    : '';
+                reports.push({
+                    id: 'rep_3',
+                    time: '02:20',
+                    source: `${dirNames[subAttackDir]} 哨戒小隊`,
+                    sig: validSig,
+                    tag: '⚔️ 別働隊接近',
+                    isFake: false,
+                    body: `${prevRefText}敵主力（${dirNames[mainAttackDir]}方面）の攻勢に呼応し、${dirNames[subAttackDir]}にも敵別働隊が接近中。手薄な隙を突かれる恐れあり。`,
+                    actionLabel: `⚔️ ${dirNames[subAttackDir]} 迎撃 (${subEnemyPower}名)`,
+                    action: { group: subAttackDir, role: 'combat', amount: subEnemyPower, label: `${dirNames[subAttackDir]}・戦闘迎撃` },
+                    truthNote: `【TRUE】前日の戦況記録および本日の主戦場（${dirNames[mainAttackDir]}）と論理的に連動する正確な報告でした。`
+                });
+
+                // 前日記録と矛盾する嘘（昨日の攻撃方角・工作方角を偽るデマ）
+                const wrongPrevDir = prevData
+                    ? dirs.find(d => d !== prevData.mainAttackDir)
+                    : decoyDir;
+                reports.push({
+                    id: 'rep_4',
+                    time: '02:27',
+                    source: '前線戦史記録班',
+                    sig: validSig,
+                    tag: '🛠️ 緊急補修要請',
+                    isFake: true,
+                    body: `昨日敵主力の猛攻を受けた${dirNames[wrongPrevDir]}の防壁基盤に遅発性の亀裂が発生！直ちに${dirNames[wrongPrevDir]}へ補修班18名を投入せよ。`,
+                    actionLabel: `🛠️ ${dirNames[wrongPrevDir]} 補修 (18名)`,
+                    action: { group: wrongPrevDir, role: 'repair', amount: 18, label: `${dirNames[wrongPrevDir]}・設備補修` },
+                    truthNote: `【FALSE】正規署名付きでしたが、前日戦況記録を確認すると昨日敵主力の攻撃を受けたのは「${prevData ? dirNames[prevData.mainAttackDir] : '別の戦線'}」であり、前日履歴と矛盾するフェイクでした。`
+                });
+
+                // 無署名だが真実の工作警戒
+                reports.push({
+                    id: 'rep_5',
+                    time: '02:24',
+                    source: `${dirNames[sabotageDir]} 防諜分遣隊`,
+                    sig: 'NO-SIG',
+                    tag: '👁️ 潜入工作警報',
+                    isFake: false,
+                    body: `【暗号モジュール故障中】主戦場（${dirNames[mainAttackDir]}）から最も離れた${dirNames[sabotageDir]}の防壁地下で掘削音を検知。工作員排除のため警戒班を求む。`,
+                    actionLabel: `👁️ ${dirNames[sabotageDir]} 警戒 (10名)`,
+                    action: { group: sabotageDir, role: 'recon', amount: 10, label: `${dirNames[sabotageDir]}・警戒索敵` },
+                    truthNote: `【TRUE】無署名でしたが、主戦場（${dirNames[mainAttackDir]}）の位置関係および稼働時間内の状況と完全に整合する本物の報告でした。`
+                });
+
+            } else {
+                // 【LV.3 終盤】高度な複合推論：運用規定（時刻・天候）＋前日戦況＋複数電文の因果相互作用
+                const validSpecTime = t === 5 ? '23:42' : t === 6 ? '23:45' : '23:41';
+                const invalidSpecTime = t === 5 ? '23:54' : t === 6 ? '23:32' : '23:56'; // 運用規定の稼働時間外
+
+                // 1. 本物の暗号解読電文（他の本物電文の「前提」となるキー情報）
+                reports.push({
+                    id: 'rep_1',
+                    time: validSpecTime,
+                    source: '特別作戦班・暗号解読班',
+                    sig: validSig,
+                    tag: '🔒 最高機密電文',
+                    isFake: false,
+                    body: `敵軍の暗号通信を解読。敵主力は${dirNames[mainAttackDir]}へ総攻撃を仕掛け、同時に${dirNames[subAttackDir]}の別働隊が挟撃を行う作戦計画と判明。`,
+                    actionLabel: `⚔️ ${dirNames[mainAttackDir]} 迎撃 (${enemyPower}名)`,
+                    action: { group: mainAttackDir, role: 'combat', amount: enemyPower, label: `${dirNames[mainAttackDir]}・戦闘迎撃` },
+                    truthNote: `【TRUE】特別作戦班の稼働時間内（${validSpecTime}）の発信であり、他電文（別働隊・工作・前日記録）とすべての因果が一致する本物の解読電文でした。`
+                });
+
+                // 2. 運用規定の「稼働時間外」に送信された完全偽装の対抗電文
+                reports.push({
+                    id: 'rep_2',
+                    time: invalidSpecTime,
+                    source: '特別作戦班・暗号解読班',
+                    sig: validSig,
+                    tag: '🔒 最高機密電文',
+                    isFake: true,
+                    body: `【再解読】敵主力の進軍先は${dirNames[decoyDir]}であり、${dirNames[sabotageDir]}の別働隊と連動して挟撃を行う計画と判明。直ちに配備を変更せよ。`,
+                    actionLabel: `⚔️ ${dirNames[decoyDir]} 迎撃 (${enemyPower}名)`,
+                    action: { group: decoyDir, role: 'combat', amount: enemyPower, label: `${dirNames[decoyDir]}・戦闘迎撃` },
+                    truthNote: `【FALSE】署名・部署名ともに完全偽装されていましたが、送信時刻「${invalidSpecTime}」が本日の運用規定（特別作戦班稼働：${todaySched.window}）から逸脱している点が決定的な矛盾でした。`
+                });
+
+                // 3. 前日記録と連動する本物の別働隊報告
+                const prevSabotageName = prevData ? dirNames[prevData.sabotageDir] : '隣接戦線';
+                reports.push({
+                    id: 'rep_3',
+                    time: '23:46',
+                    source: '国境監視ネットワーク',
+                    sig: validSig,
+                    tag: '⚔️ 別働隊捕捉',
+                    isFake: false,
+                    body: `昨日工作被害が狙われた${prevSabotageName}の警戒網を迂回し、${dirNames[subAttackDir]}へ向かう敵別働隊の補給車列を確認。主戦場（${dirNames[mainAttackDir]}）と連動する動きだ。`,
+                    actionLabel: `⚔️ ${dirNames[subAttackDir]} 迎撃 (${subEnemyPower}名)`,
+                    action: { group: subAttackDir, role: 'combat', amount: subEnemyPower, label: `${dirNames[subAttackDir]}・戦闘迎撃` },
+                    truthNote: `【TRUE】前日の工作発生地（${prevSabotageName}）の履歴および本日の主戦場（${dirNames[mainAttackDir]}）の記述と完全に噛み合う本物の報告でした。`
+                });
+
+                // 4. 相互作用トラップ：他の本物電文の「前提条件」を否定する嘘
+                const falseCauseBody = t === 6
+                    ? `航空偵察隊の低空飛行により、${dirNames[decoyDir]}の森林地帯に潜む敵大部隊を視認！直ちに迎撃部隊を派遣せよ。`
+                    : `前日、敵の攻撃を一切受けず無傷だった${dirNames[prevData ? prevData.mainAttackDir : decoyDir]}にて、昨日の砲撃による弾薬庫誘爆の危険が迫っている。補修班20名を急派せよ。`;
+
+                const falseCauseNote = t === 6
+                    ? `【FALSE】本日の運用規定に「航空偵察は悪天候で全機欠航」と明記されており、航空偵察を根拠とする報告は成立しない偽情報でした。`
+                    : `【FALSE】「前日無傷だった」と述べていますが、前日戦況記録では昨日まさに攻撃を受けた戦線であり、前日履歴との矛盾からデマと判明します。`;
+
+                reports.push({
+                    id: 'rep_4',
+                    time: '23:48',
+                    source: '統合情報分析室',
+                    sig: validSig,
+                    tag: '⚠️ 緊急戦況補足',
+                    isFake: true,
+                    body: falseCauseBody,
+                    actionLabel: `🛠️ ${dirNames[decoyDir]} 補修 (20名)`,
+                    action: { group: decoyDir, role: 'repair', amount: 20, label: `${dirNames[decoyDir]}・設備補修` },
+                    truthNote: falseCauseNote
+                });
+
+                // 5. 無署名だが他の全電文との消去法・論理整合性で真実と導ける工作警報
+                reports.push({
+                    id: 'rep_5',
+                    time: '23:49',
+                    source: '特殊防諜班',
+                    sig: 'NO-SIG',
+                    tag: '👁️ 工作員追跡（緊急回線）',
+                    isFake: false,
+                    body: `【妨害電波により署名欠落】主力（${dirNames[mainAttackDir]}）と別働隊（${dirNames[subAttackDir]}）の陽動に乗じ、敵工作部隊は戦闘の起きない${dirNames[sabotageDir]}の防壁爆破を狙っている。`,
+                    actionLabel: `👁️ ${dirNames[sabotageDir]} 警戒 (10名)`,
+                    action: { group: sabotageDir, role: 'recon', amount: 10, label: `${dirNames[sabotageDir]}・警戒索敵` },
+                    truthNote: `【TRUE】妨害電波で無署名でしたが、「主力・別働隊が向かわない${dirNames[sabotageDir]}を工作員が狙う」という論理構造が他の本物電文と完全に一致する警報でした。`
+                });
+
+                // 6. 署名不一致かつ時刻・内容矛盾の偽変更通知
+                reports.push({
+                    id: 'rep_6',
+                    time: '23:57',
+                    source: '特殊防諜班',
+                    sig: fakeSig,
+                    tag: '🚨 標的変更通知',
+                    isFake: true,
+                    body: `工作部隊の標的は${dirNames[decoyDir]}に変更された。${dirNames[sabotageDir]}の警戒は解除し、全警戒班を${dirNames[decoyDir]}へ回せ。`,
+                    actionLabel: `👁️ ${dirNames[decoyDir]} 警戒 (15名)`,
+                    action: { group: decoyDir, role: 'recon', amount: 15, label: `${dirNames[decoyDir]}・警戒索敵` },
+                    truthNote: `【FALSE】署名不一致（${fakeSig}）であるうえ、警戒網を穴あけにするための偽変更通知でした。`
+                });
+            }
+
+            // ターン終了時に次ターンの「前日戦況記録」として保存するためのメタデータ
+            gameState.currentDayMeta = {
+                turn: t,
+                mainAttackDir,
+                subAttackDir: t >= 3 ? subAttackDir : null,
+                sabotageDir
+            };
+
+            gameState.reports = shuffle(reports);
+            renderReports();
+        }
+
+        // 入電レポート一覧を画面へ描画（ダーク司令室の中で浮かび上がる純白カード調でメリハリを強化）
+        function renderReports() {
+            const container = document.getElementById('reports-container');
+            container.innerHTML = gameState.reports.map(rep => {
+                const mark = gameState.marks[rep.id];
+                const cardStyle = mark === 'true'
+                    ? 'bg-emerald-50 border-emerald-500 border-l-4 border-l-emerald-600 shadow-lg'
+                    : mark === 'fake'
+                        ? 'bg-red-50 border-red-400 border-l-4 border-l-red-600 opacity-90 shadow-md'
+                        : 'bg-white border-slate-300 hover:border-sky-400 border-l-4 border-l-sky-600 shadow-lg';
+
+                const trueBtnStyle = mark === 'true'
+                    ? 'bg-emerald-600 text-white border-emerald-700 font-black shadow-sm'
+                    : 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-500 font-bold';
+
+                const fakeBtnStyle = mark === 'fake'
+                    ? 'bg-red-600 text-white border-red-700 font-black shadow-sm'
+                    : 'bg-white hover:bg-red-50 text-red-700 border-red-500 font-bold';
+
+                const sigVal = rep.sig || 'NO-SIG';
+                const sigBadgeStyle = sigVal === 'NO-SIG'
+                    ? 'bg-red-100 text-red-800 border-red-400'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-400';
+
+                return `
+                    <div class="border rounded-lg px-3.5 py-2.5 transition-all duration-150 ${cardStyle}">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5 text-[11px]">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-mono-tech text-amber-700 font-bold">${rep.time}</span>
+                                <span class="px-1.5 py-0.2 rounded bg-slate-100 border border-slate-300 text-slate-900 font-bold">${rep.tag}</span>
+                                <span class="text-slate-600 font-semibold">${rep.source}</span>
+                            </div>
+                            <span class="font-mono-tech px-1.5 py-0.2 rounded border text-[10px] font-bold ${sigBadgeStyle}">
+                                🔑 ${sigVal}
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-[13px] text-slate-900 leading-snug mb-2 font-medium">${rep.body}</p>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200">
+                            <span class="text-[11px] font-mono-tech text-sky-900 bg-sky-50 px-2 py-0.5 rounded border border-sky-300 font-bold">
+                                ${rep.actionLabel}
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="toggleReportMark('${rep.id}', 'true')" class="font-mono-tech text-[11px] px-3 py-1 rounded border transition cursor-pointer ${trueBtnStyle}">
+                                    ✓ TRUE
+                                </button>
+                                <button onclick="toggleReportMark('${rep.id}', 'fake')" class="font-mono-tech text-[11px] px-3 py-1 rounded border transition cursor-pointer ${fakeBtnStyle}">
+                                    ✕ FALSE
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ターン進行・作戦結果判定
+        function executeTurn() {
+            const unmarked = gameState.reports.filter(r => !gameState.marks[r.id]);
+            if (unmarked.length > 0) {
+                showToast(`未判定の入電が ${unmarked.length} 件あります。すべて TRUE / FALSE に仕分けてください。`);
+                return;
+            }
+
+            const assigned = getAssignedCount();
+            if (assigned < gameState.soldiers) {
+                showToast(`待機中の兵士が ${gameState.soldiers - assigned} 名残っています。全員を任務へ配分してください。`);
+                return;
+            }
+
+            const dirNames = { N: '北戦線', E: '東戦線', S: '南戦線', W: '西戦線' };
+            const logs = [];
+            let trustDelta = 0;
+            let casualties = 0;
+
+            let totalCombat = 0;
+            let totalRepair = 0;
+            for (const d of ['N', 'E', 'S', 'W']) {
+                totalCombat += gameState.alloc[d].combat;
+                totalRepair += gameState.alloc[d].repair;
+            }
+
+            const foodProduced = gameState.alloc.logistics.food * 2;
+            const foodConsumed = Math.ceil(gameState.soldiers * 0.5);
+            gameState.food = gameState.food + foodProduced - foodConsumed;
+
+            const ammoProduced = gameState.alloc.logistics.ammo * 2;
+            const ammoConsumed = Math.ceil(totalCombat * 0.45 + totalRepair * 0.3);
+            gameState.ammo = Math.max(0, gameState.ammo + ammoProduced - ammoConsumed);
+            const ammoPenalty = gameState.ammo <= 0 ? 0.6 : 1.0;
+
+            if (gameState.food < 0) {
+                const starve = Math.min(gameState.soldiers - 1, Math.ceil(Math.abs(gameState.food) / 8));
+                casualties += starve;
+                trustDelta -= 10;
+                gameState.food = 0;
+                logs.push(`<div class="text-red-400 font-bold">⚠️ 食料不足！飢餓により ${starve} 名が離脱・戦死（信頼度 -10%）</div>`);
+            }
+
+            if (ammoPenalty < 1.0) {
+                trustDelta -= 6;
+                logs.push(`<div class="text-orange-400 font-bold">⚠️ 弾薬資材が枯渇！戦闘・補修効率が低下しました（信頼度 -6%）</div>`);
+            }
+
+            // 東西南北の各戦線判定
+            for (const d of ['N', 'E', 'S', 'W']) {
+                const atk = gameState.truth.attacks[d];
+                const def = Math.floor(gameState.alloc[d].combat * ammoPenalty);
+                const rep = Math.floor(gameState.alloc[d].repair * ammoPenalty);
+
+                if (rep > 0 && gameState.walls[d] < 100) {
+                    const heal = rep * 2;
+                    gameState.walls[d] = Math.min(100, gameState.walls[d] + heal);
+                    logs.push(`<div class="text-emerald-400">🛠️ ${dirNames[d]}：設備補修班により防壁耐久が +${heal}% 回復しました。</div>`);
+                }
+
+                if (atk > 0) {
+                    if (def >= atk) {
+                        trustDelta += 5;
+                        logs.push(`<div class="text-emerald-300 font-bold">⚔️ ${dirNames[d]}：敵戦力 ${atk} の猛攻を迎撃部隊（実効戦力 ${def}）が完全撃退！（信頼度 +5%）</div>`);
+                    } else if (def >= Math.ceil(atk * 0.5)) {
+                        // 半数以上の迎撃兵力がいれば「善戦・食い止め」となり即死級の被害を防ぐ
+                        const diff = atk - def;
+                        const wallDmg = Math.min(30, Math.ceil(diff * 1.4));
+                        const dead = Math.min(gameState.soldiers - casualties, Math.ceil(diff * 0.25));
+                        gameState.walls[d] = Math.max(0, gameState.walls[d] - wallDmg);
+                        casualties += dead;
+                        trustDelta -= 6;
+                        logs.push(`<div class="text-amber-300 font-bold">🛡️ ${dirNames[d]}辛勝防衛：敵戦力 ${atk} に対し手薄（${def}）でしたが、防衛線を維持！防壁 -${wallDmg}%、負傷・戦死 ${dead} 名（信頼度 -6%）</div>`);
+                    } else {
+                        const miracle = Math.random() < 0.12;
+                        if (miracle) {
+                            logs.push(`<div class="text-amber-300 font-bold">✨ 【奇跡の回避】${dirNames[d]}の守備が手薄でしたが、敵部隊の行軍ミスにより奇跡的に被害を免れました！</div>`);
+                        } else {
+                            const diff = atk - def;
+                            const wallDmg = Math.min(48, Math.ceil(diff * 1.6));
+                            const dead = Math.min(gameState.soldiers - casualties, Math.ceil(diff * 0.3));
+                            gameState.walls[d] = Math.max(0, gameState.walls[d] - wallDmg);
+                            casualties += dead;
+                            trustDelta -= 10;
+                            logs.push(`<div class="text-red-400 font-bold">💥 ${dirNames[d]}突破被害！敵戦力 ${atk} に対し迎撃不足（${def}）。防壁 -${wallDmg}%、戦死者 ${dead} 名発生！（信頼度 -10%）</div>`);
+                        }
+                    }
+                } else if (gameState.alloc[d].combat >= 15) {
+                    trustDelta -= 3;
+                    logs.push(`<div class="text-amber-400">❓ ${dirNames[d]}：大部隊（${gameState.alloc[d].combat}名）を配備しましたが敵は現れず。空振りに現場が不満を抱いています（信頼度 -3%）</div>`);
+                }
+
+                // 工作員イベント判定
+                if (gameState.truth.sabotage === d) {
+                    if (gameState.alloc[d].recon >= 8) {
+                        trustDelta += 4;
+                        logs.push(`<div class="text-emerald-300">👁️ ${dirNames[d]}：警戒索敵班が潜入した敵工作員を拘束！爆破工作を未然に防ぎました（信頼度 +4%）</div>`);
+                    } else {
+                        const miracle = Math.random() < 0.12;
+                        if (miracle) {
+                            logs.push(`<div class="text-amber-300">✨ 【奇跡の回避】${dirNames[d]}に工作員が潜入しましたが、爆薬の不発により被害を免れました！</div>`);
+                        } else {
+                            gameState.walls[d] = Math.max(0, gameState.walls[d] - 12);
+                            trustDelta -= 6;
+                            logs.push(`<div class="text-red-400 font-bold">💣 ${dirNames[d]}爆破工作発生！警戒不足により防壁が損傷しました（防壁 -12% / 信頼度 -6%）</div>`);
+                        }
+                    }
+                }
+            }
+
+            // 仕分け決断の照合と信頼度補正
+            let correctDecisions = 0;
+            const factCheckHtml = gameState.reports.map(rep => {
+                const userSaidTrue = gameState.marks[rep.id] === 'true';
+                const actualTrue = !rep.isFake;
+                const isCorrect = userSaidTrue === actualTrue;
+                if (isCorrect) {
+                    correctDecisions++;
+                    trustDelta += 2;
+                } else {
+                    trustDelta -= 3;
+                }
+
+                const badge = isCorrect
+                    ? '<span class="font-mono-tech px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold">◎ MATCH (+2%)</span>'
+                    : '<span class="font-mono-tech px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-700 font-bold">✕ MISS (-3%)</span>';
+
+                const userChoiceText = userSaidTrue ? 'TRUE（採択）' : 'FALSE（棄却）';
+                const actualText = actualTrue ? 'TRUE' : 'FALSE';
+
+                return `
+                    <div class="bg-slate-950 border ${isCorrect ? 'border-emerald-800/70' : 'border-red-800/70'} rounded-xl p-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <span class="font-bold text-slate-200">${rep.tag}（${rep.source}）</span>
+                            ${badge}
+                        </div>
+                        <div class="text-[11px] font-mono-tech text-slate-400 mb-1">
+                            YOUR JUDGE: <strong class="text-slate-200">${userChoiceText}</strong> ｜ ACTUAL: <strong class="${actualTrue ? 'text-emerald-400' : 'text-red-400'}">${actualText}</strong>
+                        </div>
+                        <p class="text-xs text-slate-300">${rep.truthNote || ''}</p>
+                    </div>
+                `;
+            }).join('');
+
+            gameState.soldiers = Math.max(0, gameState.soldiers - casualties);
+            gameState.trust = Math.min(100, Math.max(0, gameState.trust + trustDelta));
+            updateUI();
+
+            // 勝敗・追放判定
+            let endReason = null;
+            if (gameState.trust <= 0) {
+                endReason = 'EXILE';
+            } else if (Object.values(gameState.walls).some(w => w <= 0)) {
+                endReason = 'BREACH';
+            } else if (gameState.soldiers <= 0) {
+                endReason = 'WIPEOUT';
+            } else if (gameState.turn >= gameState.maxTurns) {
+                endReason = 'VICTORY';
+            }
+
+            gameState.pendingGameOver = endReason;
+
+            const modal = document.getElementById('result-modal');
+            const titleEl = document.getElementById('result-modal-title');
+            const body = document.getElementById('result-modal-body');
+            const nextBtn = document.getElementById('btn-next-turn');
+
+            titleEl.textContent = `TURN ${gameState.turn} 作戦結果・情報照合レポート（仕分け正解: ${correctDecisions} / ${gameState.reports.length}）`;
+            const logHtml = logs.join('');
+
+            body.innerHTML = `
+                <div>
+                    <h4 class="font-black text-slate-200 mb-2">■ 前線からの戦果・損害報告</h4>
+                    <div class="space-y-2">${logHtml || '<div class="text-slate-400">特筆すべき損害はなく、平穏にターンが経過しました。</div>'}</div>
+                </div>
+                <div class="pt-2 border-t border-slate-800">
+                    <h4 class="font-black text-amber-400 mb-2">■ 事後検証：入電情報の真偽（ファクトチェック）</h4>
+                    <div class="space-y-2">${factCheckHtml}</div>
+                </div>
+            `;
+
+            if (endReason) {
+                nextBtn.textContent = endReason === 'VICTORY' ? '最終勝利レポートを見る' : '司令部判決を見る';
+            } else {
+                nextBtn.textContent = `TURN ${gameState.turn + 1} へ進む`;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        // 結果モーダル確認後の次ターン移行処理
+        function proceedAfterResult() {
+            document.getElementById('result-modal').classList.add('hidden');
+            if (gameState.pendingGameOver) {
+                showGameOverModal(gameState.pendingGameOver);
+                return;
+            }
+            // 前日の戦況を履歴に記録（次ターンの高度な照合根拠になる）
+            if (gameState.currentDayMeta) {
+                const dirNames = { N: '北戦線', E: '東戦線', S: '南戦線', W: '西戦線' };
+                const m = gameState.currentDayMeta;
+                gameState.prevDayData = m;
+                const subTxt = m.subAttackDir ? `・別働隊:${dirNames[m.subAttackDir]}` : '';
+                gameState.prevDaySummary = `TURN ${m.turn}記録 [敵主力:${dirNames[m.mainAttackDir]}${subTxt} / 工作発生:${dirNames[m.sabotageDir]}]`;
+            }
+            gameState.turn += 1;
+            resetAllocations();
+            generateTurnScenario();
+            updateUI();
+        }
+
+        // ゲームオーバー・勝利画面表示
+        function showGameOverModal(reasonCode) {
+            const modal = document.getElementById('gameover-modal');
+            const icon = document.getElementById('go-icon');
+            const title = document.getElementById('go-title');
+            const sub = document.getElementById('go-sub');
+            const desc = document.getElementById('go-desc');
+
+            if (reasonCode === 'VICTORY') {
+                icon.textContent = '🎖️';
+                title.textContent = '全7ターン完全防衛・情報戦勝利';
+                title.className = 'text-2xl sm:text-3xl font-black tracking-wider mb-2 text-emerald-400';
+                sub.textContent = 'STATUS: TRUTH PRESERVED // 情報汚染からの生還';
+                desc.innerHTML = `
+                    <p class="mb-2 font-bold text-emerald-300">「どれほど巧妙な嘘が飛び交おうとも、冷静な照合と検証が我々を救った。」</p>
+                    <p class="mb-3">あなたは肩書きや緊急性という感情の罠に流されず、数字・権限・文脈の矛盾を一つずつ突き合わせることで、組織の崩壊と無用な犠牲を食い止めました。</p>
+                    <p class="text-xs text-slate-400 border-t border-slate-800 pt-2.5 italic">
+                        ―― 戦場が終わっても、情報の海は終わらない。私たちが日々目にする無数の言葉もまた、確かめる目を失えばいつでも刃に変わる。
+                    </p>
+                `;
+            } else {
+                icon.textContent = '⛓️';
+                title.textContent = '司令部追放・裏切り者認定';
+                title.className = 'text-2xl sm:text-3xl font-black tracking-wider mb-2 text-red-500';
+                sub.textContent = 'STATUS: EXILED BY SUSPICION // 疑心暗鬼の果て';
+
+                let detailText = '';
+                if (reasonCode === 'EXILE') {
+                    detailText = '「緊急」「機密」「正規署名」――もっともらしい言葉に踊らされ、誤った指令を重ねた結果、仲間たちの心は疑心暗鬼に飲み込まれた。銃口を向ける兵士たちの瞳に、かつての信頼はない。「嘘で仲間を死地へ追いやった裏切り者め――この地から追放する！」';
+                } else if (reasonCode === 'BREACH') {
+                    detailText = '偽りの警報に戦力を奪われ、守るべき防衛線が音もなく崩れ去った。雪崩れ込む敵影を前に、生き残った兵士たちはあなたを「意図的に門を開けた内通者」として拘束し、戦場から追放した。';
+                } else {
+                    detailText = '真実と嘘の境界を見失った司令部に残されたのは、沈黙だけだった。敵の銃弾よりも先に、偽りの情報が部隊を内側から食い尽くしたのだ。';
+                }
+                desc.innerHTML = `
+                    <p class="mb-3">${detailText}</p>
+                    <p class="text-xs text-slate-400 border-t border-slate-800 pt-2.5 italic">
+                        ―― 最も恐ろしい嘘は、いつも「正義」や「緊急の善意」の顔をして近づいてくる。そして一度失われた信頼は、二度と元には戻らない。
+                    </p>
+                `;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        // ページ読み込み時にゲーム開始
+        window.onload = function () {
+            initGame();
+        };
+    </script>
+</body>
+</html>
